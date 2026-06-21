@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tetris</title>
+  <style>
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d1a;
+      color: #e0e0e0;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ===== LOADING SCREEN ===== */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: #0d0d1a;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      gap: 32px;
+    }
+
+    .loading-logo {
+      font-size: 64px;
+      font-weight: 900;
+      letter-spacing: 12px;
+      background: linear-gradient(135deg, #00f2ff, #a855f7, #ff6b6b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.7; transform: scale(0.97); }
+    }
+
+    .loading-subtitle {
+      font-size: 14px;
+      letter-spacing: 4px;
+      color: #555;
+      text-transform: uppercase;
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      width: 280px;
+      height: 4px;
+      background: #1e1e2e;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00f2ff, #a855f7);
+      border-radius: 4px;
+      transition: width 0.1s linear;
+    }
+
+    .loading-tip {
+      font-size: 12px;
+      color: #444;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    /* ===== MENU SCREEN (Best Score) ===== */
+    #menu-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      text-align: center;
+    }
+
+    .menu-title {
+      font-size: 52px;
+      font-weight: 900;
+      letter-spacing: 10px;
+      background: linear-gradient(135deg, #00f2ff, #a855f7, #ff6b6b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .best-score-box {
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      border-radius: 12px;
+      padding: 20px 48px;
+    }
+    .best-score-label {
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: #666;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .best-score-value {
+      font-size: 40px;
+      font-weight: 700;
+      color: #a855f7;
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: #444;
+      line-height: 2;
+      letter-spacing: 1px;
+    }
+    .controls-hint span { color: #00f2ff; }
+
+    .btn-start {
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+      color: #fff;
+      border: none;
+      padding: 14px 48px;
+      font-size: 16px;
+      font-family: inherit;
+      letter-spacing: 3px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      font-weight: 700;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .btn-start:hover { opacity: 0.85; transform: scale(1.03); }
+    .btn-start:active { transform: scale(0.97); }
+
+    /* ===== GAME SCREEN ===== */
+    #game-screen {
+      display: none;
+      align-items: flex-start;
+      gap: 24px;
+    }
+
+    canvas#board {
+      display: block;
+      border: 2px solid #2a2a4a;
+      border-radius: 4px;
+      background: #111122;
+    }
+
+    /* Side panel */
+    .panel {
+      width: 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel-box {
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .panel-label {
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: #555;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .panel-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #e0e0e0;
+    }
+    .panel-value.best { color: #a855f7; }
+
+    canvas#next-canvas {
+      display: block;
+      background: transparent;
+    }
+
+    .btn-restart {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      border: 1px solid #2a2a4a;
+      padding: 10px 0;
+      width: 100%;
+      font-size: 12px;
+      font-family: inherit;
+      letter-spacing: 2px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: background 0.2s;
+    }
+    .btn-restart:hover { background: #23233a; }
+
+    .keys-guide {
+      font-size: 10px;
+      color: #333;
+      line-height: 2;
+      letter-spacing: 0.5px;
+    }
+    .keys-guide b { color: #00f2ff; }
+
+    /* Game Over overlay */
+    #gameover-overlay {
+      display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(13, 13, 26, 0.92);
+      border: 1px solid #a855f7;
+      border-radius: 12px;
+      padding: 28px 40px;
+      text-align: center;
+      pointer-events: none;
+    }
+    #gameover-overlay h2 {
+      font-size: 28px;
+      color: #ff6b6b;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+    #gameover-overlay p {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #666;
+      letter-spacing: 2px;
+    }
+
+    /* Wrapper for positioning overlay */
+    .canvas-wrap { position: relative; }
+
+    /* Touch: cegah scroll halaman saat main */
+    canvas#board { touch-action: none; }
+
+    /* ===== ORYNTH BADGE ===== */
+    #orynth-badge {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 999;
+      opacity: 0.75;
+      transition: opacity 0.2s;
+    }
+    #orynth-badge:hover { opacity: 1; }
+
+    /* Indikator touch (feedback visual) */
+    #touch-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: rgba(255,255,255,0.18);
+      letter-spacing: 1px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== ORYNTH BADGE (pojok kanan bawah, tidak menghalangi game) ===== -->
+<a id="orynth-badge" href="https://orynth.dev/projects/asteroid-miner" target="_blank" rel="noopener">
+  <img src="https://orynth.dev/api/badge/asteroid-miner?theme=light&style=default" alt="Featured on Orynth" width="260" height="80" />
+</a>
+
+<!-- ===== LOADING SCREEN ===== -->
+<div id="loading-screen">
+  <div class="loading-logo">TETRIS</div>
+  <div class="loading-subtitle">Classic Edition</div>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+  <div class="loading-tip" id="loading-tip">Memuat tetromino...</div>
+</div>
+
+<!-- ===== MENU SCREEN ===== -->
+<div id="menu-screen">
+  <div class="menu-title">TETRIS</div>
+  <div class="best-score-box">
+    <div class="best-score-label">Best Score</div>
+    <div class="best-score-value" id="menu-best">0</div>
+  </div>
+  <div class="controls-hint">
+    <span>← →</span> Geser kiri / kanan<br>
+    <span>↓</span> Soft drop<br>
+    <span>↑</span> Rotasi<br>
+    <span>Space</span> Hard drop<br>
+    <span>👆 TAP</span> Rotasi balok<br>
+    <span>👉 GESER</span> Kiri / kanan<br>
+    <span>👇 TAHAN</span> Turun cepat
+  </div>
+  <button class="btn-start" id="btn-menu-start">MULAI MAIN</button>
+</div>
+
+<!-- ===== GAME SCREEN ===== -->
+<div id="game-screen">
+
+  <!-- Left panel -->
+  <div class="panel">
+    <div class="panel-box">
+      <div class="panel-label">Score</div>
+      <div class="panel-value" id="score-display">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Best</div>
+      <div class="panel-value best" id="best-display">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Level</div>
+      <div class="panel-value" id="level-display">1</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Lines</div>
+      <div class="panel-value" id="lines-display">0</div>
+    </div>
+  </div>
+
+  <!-- Canvas & overlay -->
+  <div class="canvas-wrap">
+    <canvas id="board"></canvas>
+    <div id="gameover-overlay">
+      <h2>Game Over</h2>
+      <p>Press Restart to play again</p>
+    </div>
+    <div id="touch-hint">TAP rotasi · GESER kiri/kanan · TAHAN ↓ turun cepat</div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="panel">
+    <div class="panel-box">
+      <div class="panel-label">Next</div>
+      <canvas id="next-canvas"></canvas>
+    </div>
+    <button class="btn-restart" id="btn-restart">↺ Restart</button>
+    <div class="panel-box keys-guide">
+      <b>↑</b> Rotasi<br>
+      <b>← →</b> Geser<br>
+      <b>↓</b> Drop<br>
+      <b>Space</b> Hard drop<br>
+      <b>P</b> Pause<br>
+      <b>👆</b> Tap → rotasi<br>
+      <b>👉</b> Geser kiri/kanan<br>
+      <b>👇</b> Tahan → cepat
+    </div>
+  </div>
+
+</div>
+
+<script>
+// =============================================
+//  TETRIS — Vanilla JS + HTML5 Canvas
+// =============================================
+
+// ---- Konstanta ukuran grid ----
+const COLS       = 10;
+const ROWS       = 20;
+const BLOCK_SIZE = 30;           // piksel per sel
+
+// ---- Poin berdasarkan jumlah baris yang dihapus sekaligus ----
+const LINE_POINTS = [0, 100, 300, 500, 800];
+
+// ---- Definisi 7 tetromino standar ----
+// Setiap tetromino berupa array 2D (matriks).
+const TETROMINOES = {
+  I: { color: '#00f2ff', shape: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]] },
+  J: { color: '#4169e1', shape: [[1,0,0],[1,1,1],[0,0,0]] },
+  L: { color: '#ff8c00', shape: [[0,0,1],[1,1,1],[0,0,0]] },
+  O: { color: '#ffd700', shape: [[1,1],[1,1]] },
+  S: { color: '#32cd32', shape: [[0,1,1],[1,1,0],[0,0,0]] },
+  T: { color: '#a855f7', shape: [[0,1,0],[1,1,1],[0,0,0]] },
+  Z: { color: '#ff6b6b', shape: [[1,1,0],[0,1,1],[0,0,0]] }
+};
+
+const TETROMINO_KEYS = Object.keys(TETROMINOES);
+
+// ---- Referensi elemen DOM ----
+const boardCanvas   = document.getElementById('board');
+const ctx           = boardCanvas.getContext('2d');
+const nextCanvas    = document.getElementById('next-canvas');
+const nCtx          = nextCanvas.getContext('2d');
+
+const scoreEl       = document.getElementById('score-display');
+const bestEl        = document.getElementById('best-display');
+const levelEl       = document.getElementById('level-display');
+const linesEl       = document.getElementById('lines-display');
+const menuBestEl    = document.getElementById('menu-best');
+const gameoverEl    = document.getElementById('gameover-overlay');
+
+// ---- Setup ukuran canvas ----
+boardCanvas.width  = COLS * BLOCK_SIZE;
+boardCanvas.height = ROWS * BLOCK_SIZE;
+nextCanvas.width   = 4 * BLOCK_SIZE;
+nextCanvas.height  = 4 * BLOCK_SIZE;
+
+// =============================================
+//  STATE GAME
+// =============================================
+let board        = [];   // grid 2D [row][col] = null | warna
+let current      = null; // tetromino aktif { shape, color, x, y }
+let next         = null;
+let score        = 0;
+let bestScore    = parseInt(localStorage.getItem('tetris_best') || '0');
+let level        = 1;
+let lines        = 0;
+let gameRunning  = false;
+let gamePaused   = false;
+let dropTimer    = null;
+let dropInterval = 800; // ms antar tetes otomatis
+
+// =============================================
+//  FUNGSI UTILITAS BOARD
+// =============================================
+
+/** Buat ulang board kosong (semua sel null). */
+function createBoard() {
+  board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+}
+
+/** Ambil interval drop berdasarkan level. */
+function getDropInterval() {
+  return Math.max(100, 800 - (level - 1) * 70);
+}
+
+// =============================================
+//  TETROMINO
+// =============================================
+
+/** Buat objek tetromino dari key (huruf I/J/L/O/S/T/Z). */
+function createPiece(key) {
+  const def = TETROMINOES[key];
+  // Salin matriks agar tidak memodifikasi definisi aslinya
+  return {
+    key,
+    color : def.color,
+    shape : def.shape.map(r => [...r]),
+    x     : Math.floor(COLS / 2) - Math.floor(def.shape[0].length / 2),
+    y     : 0
+  };
+}
+
+/** Pilih tetromino berikutnya secara acak. */
+function randomPiece() {
+  const key = TETROMINO_KEYS[Math.floor(Math.random() * TETROMINO_KEYS.length)];
+  return createPiece(key);
+}
+
+// =============================================
+//  ROTASI (Wall Kick)
+// =============================================
+
+/**
+ * Rotasi matriks 90° searah jarum jam.
+ * Algoritma: transpose + flip horizontal.
+ */
+function rotateMatrix(matrix) {
+  const N = matrix.length;
+  const M = matrix[0].length;
+  const result = Array.from({ length: M }, () => Array(N).fill(0));
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < M; c++) {
+      result[c][N - 1 - r] = matrix[r][c];
+    }
+  }
+  return result;
+}
+
+/**
+ * Coba rotasikan piece aktif.
+ * Jika hasil rotasi menabrak dinding / tumpukan,
+ * terapkan "wall kick" (geser 1–2 langkah ke kiri/kanan).
+ */
+function rotatePiece() {
+  const rotated = rotateMatrix(current.shape);
+  const kicks   = [0, 1, -1, 2, -2]; // urutan percobaan offset horizontal
+
+  for (const kick of kicks) {
+    if (!collides(rotated, current.x + kick, current.y)) {
+      current.shape = rotated;
+      current.x    += kick;
+      return; // rotasi berhasil
+    }
+  }
+  // Semua kick gagal → tidak rotasi (jaga konsistensi)
+}
+
+// =============================================
+//  COLLISION DETECTION
+// =============================================
+
+/**
+ * Cek apakah shape (matriks) pada posisi (px, py) bertabrakan dengan:
+ * - Batas kiri / kanan board
+ * - Batas bawah board
+ * - Sel yang sudah terisi di board
+ */
+function collides(shape, px, py) {
+  for (let r = 0; r < shape.length; r++) {
+    for (let c = 0; c < shape[r].length; c++) {
+      if (!shape[r][c]) continue; // sel kosong, lewati
+
+      const nx = px + c;
+      const ny = py + r;
+
+      if (nx < 0 || nx >= COLS) return true;  // batas kiri/kanan
+      if (ny >= ROWS)           return true;  // batas bawah
+      if (ny >= 0 && board[ny][nx]) return true; // bertabrakan dengan blok lain
+    }
+  }
+  return false;
+}
+
+// =============================================
+//  LOCK (TETROMINO MENETAP)
+// =============================================
+
+/**
+ * "Kunci" tetromino aktif ke board setelah tidak bisa turun lagi.
+ * Kemudian cek baris penuh, spawn piece baru.
+ */
+function lockPiece() {
+  for (let r = 0; r < current.shape.length; r++) {
+    for (let c = 0; c < current.shape[r].length; c++) {
+      if (!current.shape[r][c]) continue;
+      const ny = current.y + r;
+      const nx = current.x + c;
+
+      // Jika blok mengunci di baris atas (di luar layar) → game over
+      if (ny < 0) {
+        triggerGameOver();
+        return;
+      }
+      board[ny][nx] = current.color;
+    }
+  }
+  clearLines();
+  spawnNext();
+}
+
+// =============================================
+//  LINE CLEAR (PENGHAPUSAN BARIS)
+// =============================================
+
+/**
+ * Cek setiap baris: jika penuh, hapus dan geser baris di atasnya ke bawah.
+ * Hitung skor berdasarkan jumlah baris yang dihapus sekaligus.
+ */
+function clearLines() {
+  let cleared = 0;
+
+  for (let r = ROWS - 1; r >= 0; r--) {
+    // Baris penuh jika tidak ada sel null
+    if (board[r].every(cell => cell !== null)) {
+      board.splice(r, 1);                         // hapus baris ini
+      board.unshift(Array(COLS).fill(null));       // tambah baris kosong di atas
+      cleared++;
+      r++; // cek ulang baris yang sama (setelah geser)
+    }
+  }
+
+  if (cleared > 0) {
+    lines += cleared;
+    score += LINE_POINTS[cleared] * level;
+
+    // Naik level setiap 10 baris
+    level = Math.floor(lines / 10) + 1;
+    dropInterval = getDropInterval();
+
+    // Perbarui best score
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('tetris_best', bestScore);
+    }
+
+    updateUI();
+    restartDropTimer(); // sesuaikan kecepatan level baru
+  }
+}
+
+// =============================================
+//  SPAWN PIECE BARU
+// =============================================
+
+function spawnNext() {
+  current = next;
+  next    = randomPiece();
+
+  // Cek game over: piece baru langsung tabrakan saat di-spawn
+  if (collides(current.shape, current.x, current.y)) {
+    triggerGameOver();
+  }
+
+  drawNext();
+}
+
+// =============================================
+//  DROP TIMER
+// =============================================
+
+function startDropTimer() {
+  stopDropTimer();
+  dropTimer = setInterval(softDrop, dropInterval);
+}
+
+function stopDropTimer() {
+  if (dropTimer) { clearInterval(dropTimer); dropTimer = null; }
+}
+
+function restartDropTimer() {
+  stopDropTimer();
+  startDropTimer();
+}
+
+/**
+ * Gerakkan piece ke bawah satu langkah.
+ * Jika tidak bisa turun lagi → kunci.
+ */
+function softDrop() {
+  if (!gameRunning || gamePaused) return;
+
+  if (!collides(current.shape, current.x, current.y + 1)) {
+    current.y++;
+  } else {
+    lockPiece();
+  }
+  render();
+}
+
+// =============================================
+//  HARD DROP (SPACE)
+// =============================================
+
+function hardDrop() {
+  while (!collides(current.shape, current.x, current.y + 1)) {
+    current.y++;
+    score += 2; // bonus poin hard drop
+  }
+  lockPiece();
+  render();
+  updateUI();
+}
+
+// =============================================
+//  KEYBOARD HANDLER
+// =============================================
+
+document.addEventListener('keydown', (e) => {
+  if (!gameRunning) return;
+
+  switch (e.key) {
+    case 'ArrowLeft':
+      e.preventDefault();
+      if (!gamePaused && !collides(current.shape, current.x - 1, current.y)) {
+        current.x--;
+        render();
+      }
+      break;
+
+    case 'ArrowRight':
+      e.preventDefault();
+      if (!gamePaused && !collides(current.shape, current.x + 1, current.y)) {
+        current.x++;
+        render();
+      }
+      break;
+
+    case 'ArrowDown':
+      e.preventDefault();
+      if (!gamePaused) {
+        softDrop();
+        restartDropTimer(); // reset timer agar tidak double-drop
+      }
+      break;
+
+    case 'ArrowUp':
+      e.preventDefault();
+      if (!gamePaused) {
+        rotatePiece();
+        render();
+      }
+      break;
+
+    case ' ':
+      e.preventDefault();
+      if (!gamePaused) hardDrop();
+      break;
+
+    case 'p':
+    case 'P':
+      togglePause();
+      break;
+  }
+});
+
+// =============================================
+//  TOUCH CONTROLS
+// =============================================
+
+(function setupTouch() {
+  // Ambil rect canvas saat dibutuhkan agar responsif terhadap resize
+  const canvas = boardCanvas;
+
+  // Threshold piksel layar untuk menentukan swipe vs tap
+  const SWIPE_X_STEP   = 20;  // min geser horizontal per "langkah" kolom
+  const SWIPE_DOWN_MIN = 25;  // min geser vertikal untuk aktifkan fast-drop
+  const TAP_MAX_DIST   = 12;  // max total gerakan agar dianggap tap
+  const TAP_MAX_MS     = 250; // max durasi sentuhan untuk dianggap tap
+
+  let touchStartX   = 0;
+  let touchStartY   = 0;
+  let touchLastX    = 0;      // posisi terakhir untuk hitung delta geser horizontal
+  let touchStartMs  = 0;
+  let fastDropTimer = null;   // interval saat jari menahan ke bawah
+  let isSwiping     = false;  // apakah sudah terdeteksi sebagai swipe (bukan tap)
+
+  /** Mulai fast-drop saat jari menahan gerak ke bawah. */
+  function startFastDrop() {
+    if (fastDropTimer) return;
+    fastDropTimer = setInterval(() => {
+      if (!gameRunning || gamePaused) return;
+      softDrop();
+      restartDropTimer();
+    }, 60); // drop setiap 60ms ≈ sangat cepat
+  }
+
+  function stopFastDrop() {
+    if (fastDropTimer) {
+      clearInterval(fastDropTimer);
+      fastDropTimer = null;
+    }
+  }
+
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (!gameRunning || gamePaused) return;
+
+    const t = e.changedTouches[0];
+    touchStartX  = t.clientX;
+    touchStartY  = t.clientY;
+    touchLastX   = t.clientX;
+    touchStartMs = Date.now();
+    isSwiping    = false;
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (!gameRunning || gamePaused) return;
+
+    const t      = e.changedTouches[0];
+    const dx     = t.clientX - touchLastX;       // delta dari posisi terakhir
+    const totalY = t.clientY - touchStartY;      // total geser vertikal
+    const totalX = Math.abs(t.clientX - touchStartX); // total geser horizontal
+
+    // --- Geser horizontal: langkah per SWIPE_X_STEP piksel ---
+    if (Math.abs(dx) >= SWIPE_X_STEP) {
+      isSwiping = true;
+      stopFastDrop(); // batalkan fast-drop jika sedang geser samping
+
+      if (dx < 0) {
+        // Geser ke kiri
+        if (!collides(current.shape, current.x - 1, current.y)) {
+          current.x--;
+          render();
+        }
+      } else {
+        // Geser ke kanan
+        if (!collides(current.shape, current.x + 1, current.y)) {
+          current.x++;
+          render();
+        }
+      }
+      touchLastX = t.clientX; // update acuan untuk langkah berikutnya
+    }
+
+    // --- Geser ke bawah: aktifkan fast-drop ---
+    // Hanya jika lebih banyak gerak vertikal daripada horizontal
+    if (totalY > SWIPE_DOWN_MIN && totalY > totalX * 1.5) {
+      isSwiping = true;
+      startFastDrop();
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    stopFastDrop();
+
+    if (!gameRunning || gamePaused) return;
+
+    const t       = e.changedTouches[0];
+    const totalDx = Math.abs(t.clientX - touchStartX);
+    const totalDy = Math.abs(t.clientY - touchStartY);
+    const dist    = Math.sqrt(totalDx * totalDx + totalDy * totalDy);
+    const dur     = Date.now() - touchStartMs;
+
+    // Tap: gerakan sangat kecil dan durasi singkat → rotasi balok
+    if (dist < TAP_MAX_DIST && dur < TAP_MAX_MS && !isSwiping) {
+      rotatePiece();
+      render();
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchcancel', () => {
+    stopFastDrop();
+  }, { passive: false });
+})();
+
+// =============================================
+//  PAUSE
+// =============================================
+
+function togglePause() {
+  gamePaused = !gamePaused;
+  if (gamePaused) {
+    stopDropTimer();
+  } else {
+    startDropTimer();
+    render();
+  }
+}
+
+// =============================================
+//  GAME OVER
+// =============================================
+
+function triggerGameOver() {
+  gameRunning = false;
+  stopDropTimer();
+  gameoverEl.style.display = 'block';
+  updateUI();
+}
+
+// =============================================
+//  RENDERING
+// =============================================
+
+/**
+ * Gambar satu blok dengan rounded corners dan efek glow.
+ */
+function drawBlock(context, x, y, color, size = BLOCK_SIZE) {
+  const padding = 1;
+  const radius  = 3;
+  const bx = x * size + padding;
+  const by = y * size + padding;
+  const bs = size - padding * 2;
+
+  context.beginPath();
+  context.roundRect(bx, by, bs, bs, radius);
+  context.fillStyle = color;
+  context.fill();
+
+  // Efek highlight di sisi atas/kiri (3D-ish)
+  context.beginPath();
+  context.roundRect(bx, by, bs, bs, radius);
+  context.strokeStyle = 'rgba(255,255,255,0.25)';
+  context.lineWidth   = 1;
+  context.stroke();
+}
+
+/**
+ * Hitung posisi Y "ghost piece" (bayangan drop).
+ */
+function getGhostY() {
+  let ghostY = current.y;
+  while (!collides(current.shape, current.x, ghostY + 1)) {
+    ghostY++;
+  }
+  return ghostY;
+}
+
+/** Render board, ghost piece, piece aktif. */
+function render() {
+  // Bersihkan canvas
+  ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+  // Gambar grid background (garis tipis)
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth   = 0.5;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      ctx.strokeRect(c * BLOCK_SIZE, r * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+    }
+  }
+
+  // Gambar blok yang sudah terkunci di board
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (board[r][c]) {
+        drawBlock(ctx, c, r, board[r][c]);
+      }
+    }
+  }
+
+  if (!gameRunning) return;
+
+  // Gambar ghost piece (bayangan)
+  const ghostY = getGhostY();
+  if (ghostY !== current.y) {
+    for (let r = 0; r < current.shape.length; r++) {
+      for (let c = 0; c < current.shape[r].length; c++) {
+        if (current.shape[r][c]) {
+          drawBlock(ctx, current.x + c, ghostY + r, 'rgba(255,255,255,0.1)');
+        }
+      }
+    }
+  }
+
+  // Gambar piece aktif
+  for (let r = 0; r < current.shape.length; r++) {
+    for (let c = 0; c < current.shape[r].length; c++) {
+      if (current.shape[r][c]) {
+        drawBlock(ctx, current.x + c, current.y + r, current.color);
+      }
+    }
+  }
+
+  // Tampilkan teks PAUSED
+  if (gamePaused) {
+    ctx.fillStyle    = 'rgba(13,13,26,0.75)';
+    ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+    ctx.fillStyle    = '#e0e0e0';
+    ctx.font         = 'bold 22px Courier New';
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('PAUSED', boardCanvas.width / 2, boardCanvas.height / 2);
+    ctx.textAlign    = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+/** Render preview tetromino berikutnya di panel Next. */
+function drawNext() {
+  nCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  if (!next) return;
+
+  const ns = next.shape;
+  const offsetX = Math.floor((4 - ns[0].length) / 2);
+  const offsetY = Math.floor((4 - ns.length) / 2);
+
+  for (let r = 0; r < ns.length; r++) {
+    for (let c = 0; c < ns[r].length; c++) {
+      if (ns[r][c]) {
+        drawBlock(nCtx, offsetX + c, offsetY + r, next.color);
+      }
+    }
+  }
+}
+
+// =============================================
+//  UI UPDATE
+// =============================================
+
+function updateUI() {
+  scoreEl.textContent = score;
+  bestEl.textContent  = bestScore;
+  levelEl.textContent = level;
+  linesEl.textContent = lines;
+}
+
+// =============================================
+//  INISIALISASI GAME
+// =============================================
+
+function initGame() {
+  createBoard();
+  score        = 0;
+  level        = 1;
+  lines        = 0;
+  gamePaused   = false;
+  gameRunning  = true;
+  dropInterval = getDropInterval();
+
+  gameoverEl.style.display = 'none';
+
+  next    = randomPiece();
+  current = randomPiece();
+
+  updateUI();
+  drawNext();
+  startDropTimer();
+  render();
+}
+
+// =============================================
+//  NAVIGASI LAYAR
+// =============================================
+
+function showScreen(id) {
+  ['loading-screen', 'menu-screen', 'game-screen'].forEach(sid => {
+    const el = document.getElementById(sid);
+    el.style.display = sid === id ? (id === 'game-screen' ? 'flex' : 'flex') : 'none';
+  });
+}
+
+// =============================================
+//  TOMBOL
+// =============================================
+
+document.getElementById('btn-menu-start').addEventListener('click', () => {
+  showScreen('game-screen');
+  initGame();
+});
+
+document.getElementById('btn-restart').addEventListener('click', () => {
+  initGame();
+});
+
+// =============================================
+//  LOADING SCREEN (5 detik)
+// =============================================
+
+(function runLoading() {
+  const tips = [
+    'Memuat tetromino...',
+    'Mempersiapkan grid 10×20...',
+    'Mengatur rotasi wall kick...',
+    'Menghitung line-clear bonus...',
+    'Siap bermain!'
+  ];
+  const progressBar = document.getElementById('progress-bar');
+  const tipEl       = document.getElementById('loading-tip');
+  const DURATION_MS = 5000;
+  const start       = Date.now();
+  let tipIndex      = 0;
+
+  // Ubah tip setiap 1 detik
+  const tipTimer = setInterval(() => {
+    tipIndex = Math.min(tipIndex + 1, tips.length - 1);
+    tipEl.textContent = tips[tipIndex];
+  }, 1000);
+
+  // Animasi progress bar setiap 50ms
+  const barTimer = setInterval(() => {
+    const elapsed  = Date.now() - start;
+    const progress = Math.min((elapsed / DURATION_MS) * 100, 100);
+    progressBar.style.width = progress + '%';
+
+    if (elapsed >= DURATION_MS) {
+      clearInterval(barTimer);
+      clearInterval(tipTimer);
+
+      // Tampilkan menu dengan best score
+      menuBestEl.textContent = parseInt(localStorage.getItem('tetris_best') || '0');
+      showScreen('menu-screen');
+    }
+  }, 50);
+})();
+
+</script>
+</body>
+</html>
